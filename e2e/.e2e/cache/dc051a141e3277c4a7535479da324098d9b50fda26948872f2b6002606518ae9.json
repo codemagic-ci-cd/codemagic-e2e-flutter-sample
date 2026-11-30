@@ -1,0 +1,118 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-11-27T08:58:24.526Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"add Cold brew\"",
+        "target": {
+          "role": "button",
+          "name": "add Cold brew",
+          "testId": "add-cold-brew",
+          "selector": "id=add-cold-brew"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"view cart · 1\"",
+        "target": {
+          "role": "button",
+          "name": "view cart · 1",
+          "testId": "cart-button",
+          "selector": "id=cart-button"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"place order\"",
+        "target": {
+          "role": "button",
+          "name": "place order",
+          "testId": "place-order",
+          "selector": "id=place-order"
+        }
+      }
+    ],
+    "executor": {
+      "name": "claude-code",
+      "version": "1"
+    },
+    "recordedFor": {
+      "testId": "tests/agent.e2e.ts::the%20agent%20orders%20a%20coffee",
+      "targetId": "ios",
+      "instructionDigest": "320b79fabeafae5e0b7050d6e32f7f07daca9dc77508c488c313ed466183199a",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "summary": "Added one cold brew, opened the cart (qty 1, total $4.50) and placed the order. The screen shows \"order #1042 is on its way\".",
+    "startPath": "io.codemagic.samples.beanline",
+    "endPath": "io.codemagic.samples.beanline",
+    "endAnchors": [
+      {
+        "role": "text",
+        "name": "order #1042 is on its way",
+        "testId": "order-confirmation"
+      },
+      {
+        "role": "button",
+        "name": "back to menu",
+        "testId": "back-to-menu"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "text",
+        "name": "hi, Ada",
+        "testId": "welcome"
+      },
+      {
+        "role": "button",
+        "name": "sign out",
+        "testId": "sign-out"
+      },
+      {
+        "role": "other",
+        "name": "Espresso Double shot, dark roast · $3.00",
+        "testId": "item-espresso"
+      },
+      {
+        "role": "button",
+        "name": "add Espresso",
+        "testId": "add-espresso"
+      },
+      {
+        "role": "other",
+        "name": "Flat white Velvety milk, two shots · $4.20",
+        "testId": "item-flat-white"
+      },
+      {
+        "role": "button",
+        "name": "add Flat white",
+        "testId": "add-flat-white"
+      },
+      {
+        "role": "other",
+        "name": "Cortado Equal parts espresso and milk · $3.80",
+        "testId": "item-cortado"
+      },
+      {
+        "role": "button",
+        "name": "add Cortado",
+        "testId": "add-cortado"
+      }
+    ],
+    "endWaitMs": 14264,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "5758a7dc20e8ff051675702253e51e6d79729b492bee5cdc58bf4f3e3f50b5cc",
+      "platform": "ios",
+      "engineName": "mobile",
+      "engineSpiVersion": 1,
+      "appIdentity": "340642d3ef4e491865c28e7c4d22107b7b7315c1028bcb1d43ec3262ea6b7880",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

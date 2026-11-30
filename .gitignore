@@ -1,0 +1,16 @@
+*.iml
+.DS_Store
+.dart_tool/
+.e2e/logs/
+.e2e/results/
+.env
+.flutter-plugins*
+.idea/
+build/
+e2e/.e2e/junit.xml
+e2e/.e2e/logs/
+e2e/.e2e/report.json
+e2e/.e2e/results/
+e2e/node_modules/
+node_modules/
+e2e/.e2e/timings.json

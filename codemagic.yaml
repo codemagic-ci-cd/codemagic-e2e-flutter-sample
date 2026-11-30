@@ -1,0 +1,340 @@
+# Builds the Beanline Flutter app and runs the e2e suite on it, on the build
+# machine itself: a simulator on a Mac for iOS, an emulator on a Linux
+# instance for Android. e2e is an npm package, so there is no server to host.
+#
+# Four workflows:
+#   e2e-ios, e2e-android          Pull request and branch checks: build, then test.
+#   release-ios, release-android  Run on a version tag (v*). The same e2e step is a
+#                                 gate: a failing test stops the build before the
+#                                 release is built or published.
+#
+# The release workflows run as they are, with no accounts or secrets. Signing and
+# publishing are included as commented blocks (lines starting with "#| ") that
+# you enable once you have your own App Store Connect and Google Play apps.
+#
+# Agent steps need AI_GATEWAY_API_KEY in the `e2e` variable group (mark it
+# secure). Without it the locator tests still run and the agent test skips.
+
+definitions:
+  e2e_artifacts: &e2e_artifacts
+    - e2e/.e2e/report.json
+    - e2e/.e2e/junit.xml
+    - e2e/.e2e/run.log
+    - e2e/.e2e/results/**
+
+  # The tests run in the same steps in the check and the release workflows, so
+  # a release is only built from a revision that passed exactly these tests.
+  steps:
+    install_dependencies: &install_dependencies
+      name: Install dependencies
+      script: |
+        flutter pub get
+        (cd e2e && npm ci)
+
+    build_ios_simulator: &build_ios_simulator
+      name: Build for the simulator
+      # Flutter cannot build a Release app for the simulator, so this is Debug.
+      script: flutter build ios --simulator --debug
+
+    start_ios_simulator: &start_ios_simulator
+      name: Start a simulator
+      # Starts booting in the background while the app builds.
+      script: |
+        set -euo pipefail
+        xcrun simctl list runtimes
+        UDID=$(xcrun simctl list devices available -j | python3 -c "
+        import json,sys
+        d=json.load(sys.stdin)['devices']
+        for rt in sorted(d, reverse=True):
+            for dev in d[rt]:
+                if dev['name'].startswith('iPhone') and 'Pro' in dev['name'] and 'Max' not in dev['name']:
+                    print(dev['udid']); sys.exit()
+        ")
+        test -n "$UDID"
+        echo "Using simulator $UDID"
+        xcrun simctl boot "$UDID" || true
+        echo "E2E_IOS_DEVICE=$UDID" >> "$CM_ENV"
+
+    install_ios_app: &install_ios_app
+      name: Install the app
+      script: |
+        set -euo pipefail
+        xcrun simctl bootstatus "$E2E_IOS_DEVICE" -b
+        xcrun simctl install "$E2E_IOS_DEVICE" build/ios/iphonesimulator/Runner.app
+
+    run_e2e_ios: &run_e2e_ios
+      name: Run e2e
+      script: |
+        set -o pipefail
+        cd e2e
+        mkdir -p .e2e
+        FILES="tests/sign-in.e2e.ts tests/order.e2e.ts"
+        # The agent test runs when there is a key to run it live, or a recording to replay.
+        if [ -n "${AI_GATEWAY_API_KEY:-}" ] || grep -qs '"targetId": "ios"' .e2e/cache/*.json; then
+          FILES="$FILES tests/agent.e2e.ts"
+        fi
+        npx e2e run --target ios --reporter list,junit $FILES 2>&1 | tee .e2e/run.log
+      test_report: e2e/.e2e/junit.xml
+
+    start_android_emulator: &start_android_emulator
+      name: Start the emulator
+      # Boots in the background while the APK builds.
+      script: |
+        emulator -list-avds
+        ls -l /dev/kvm || echo "no /dev/kvm"
+        emulator -accel-check || true
+        # Make an adb key first, so the emulator trusts this adb server. Without it
+        # the device shows as "unauthorized" and every adb command fails.
+        adb kill-server || true
+        mkdir -p "$HOME/.android"
+        [ -f "$HOME/.android/adbkey" ] || adb keygen "$HOME/.android/adbkey"
+        adb start-server
+        nohup emulator -avd emulator-35 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$HOME/emulator.log" 2>&1 &
+
+    build_android_apk: &build_android_apk
+      name: Build the APK
+      script: flutter build apk --release --target-platform android-x64
+
+    install_android_app: &install_android_app
+      name: Install the app
+      script: |
+        set -euo pipefail
+        # Fail with the emulator log after 8 minutes instead of waiting for the build limit.
+        for i in $(seq 1 240); do
+          if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
+          # One restart of the adb server if the device is still unauthorized after 2 minutes.
+          if [ "$i" = "60" ] && adb devices | grep -q unauthorized; then
+            adb kill-server; adb start-server
+          fi
+          sleep 2
+        done
+        if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
+          echo "Emulator did not boot. adb devices:"; adb devices
+          echo "emulator.log:"; tail -n 60 "$HOME/emulator.log"
+          exit 1
+        fi
+        # boot_completed is set before input is ready; wait for the package manager
+        # and let the UI settle, or the first test can fail with "Field focus was refused".
+        for i in $(seq 1 30); do adb shell pm path android >/dev/null 2>&1 && break; sleep 2; done
+        sleep 10
+        adb install -r build/app/outputs/flutter-apk/app-release.apk
+
+    run_e2e_android: &run_e2e_android
+      name: Run e2e
+      script: |
+        set -o pipefail
+        cd e2e
+        mkdir -p .e2e
+        FILES="tests/sign-in.e2e.ts tests/order.e2e.ts"
+        # The agent test runs when there is a key to run it live, or a recording to replay.
+        if [ -n "${AI_GATEWAY_API_KEY:-}" ] || grep -qs '"targetId": "android"' .e2e/cache/*.json; then
+          FILES="$FILES tests/agent.e2e.ts"
+        fi
+        npx e2e run --target android --reporter list,junit $FILES 2>&1 | tee .e2e/run.log
+      test_report: e2e/.e2e/junit.xml
+
+workflows:
+  e2e-ios:
+    name: e2e iOS
+    max_build_duration: 60
+    environment:
+      groups:
+        - e2e
+      flutter: 3.44.6
+      xcode: latest
+      node: 24
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/.agent-device/apple-runner/derived
+    triggering:
+      events:
+        - push
+        - pull_request
+    scripts:
+      - *start_ios_simulator
+      - *install_dependencies
+      - *build_ios_simulator
+      - *install_ios_app
+      - *run_e2e_ios
+    artifacts: *e2e_artifacts
+
+  e2e-android:
+    name: e2e Android
+    # The emulator needs a Linux machine (hardware virtualization), available to accounts with billing enabled.
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      groups:
+        - e2e
+      flutter: 3.44.6
+      node: 24
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/.gradle/caches
+    triggering:
+      events:
+        - push
+        - pull_request
+    scripts:
+      - *start_android_emulator
+      - *install_dependencies
+      - *build_android_apk
+      - *install_android_app
+      - *run_e2e_android
+    artifacts: *e2e_artifacts
+
+  # Start by hand, with AI_GATEWAY_API_KEY set in the `e2e` group. Runs the agent
+  # test against the model and uploads the recording as an artifact. Commit its
+  # e2e/.e2e/cache folder, and later runs replay it without a key.
+  record-cache:
+    name: Record the e2e replay cache
+    max_build_duration: 45
+    environment:
+      groups:
+        - e2e
+      flutter: 3.44.6
+      xcode: latest
+      node: 24
+      vars:
+        E2E_RECORD_CACHE: "1"
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/.agent-device/apple-runner/derived
+    scripts:
+      - *start_ios_simulator
+      - *install_dependencies
+      - *build_ios_simulator
+      - *install_ios_app
+      - name: Record the agent test
+        script: |
+          set -o pipefail
+          cd e2e
+          mkdir -p .e2e
+          npx e2e run --target ios --reporter list,junit tests/agent.e2e.ts 2>&1 | tee .e2e/run.log
+          npx e2e cache ls
+        test_report: e2e/.e2e/junit.xml
+    artifacts:
+      - e2e/.e2e/cache/**
+      - e2e/.e2e/run.log
+      - e2e/.e2e/results/**
+
+  release-ios:
+    name: Release iOS
+    max_build_duration: 90
+    environment:
+      groups:
+        - e2e
+      flutter: 3.44.6
+      xcode: latest
+      node: 24
+      # To sign with your own certificate, remove the "#| " from the next three
+      # lines. They use a certificate and profile you uploaded once under
+      # Team settings > Code signing identities. Codemagic fetches them by
+      # distribution type and bundle id, so no keychain scripts are needed.
+      #| ios_signing:
+      #|   distribution_type: app_store
+      #|   bundle_identifier: io.codemagic.samples.beanline # use your own
+    # The App Store Connect API key you added under Team settings > Developer Portal.
+    #| integrations:
+    #|   app_store_connect: YOUR_APP_STORE_CONNECT_KEY_NAME
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/.agent-device/apple-runner/derived
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'v*'
+          include: true
+    scripts:
+      # 1. The gate. If any e2e test fails, the build stops here: nothing below runs.
+      - *start_ios_simulator
+      - *install_dependencies
+      - *build_ios_simulator
+      - *install_ios_app
+      - *run_e2e_ios
+      # 2. Only a build that passed the gate gets this far. Out of the box it
+      #    builds an unsigned archive, so the workflow runs on any fork.
+      - name: Build the release archive (unsigned)
+        script: |
+          flutter build ipa --release --no-codesign --build-number="$BUILD_NUMBER"
+          ditto -c -k --keepParent build/ios/archive/Runner.xcarchive build/ios/Runner.xcarchive.zip
+      # To ship for real, comment out the step above and remove the "#| " from
+      # the next two steps.
+      #| - name: Apply the provisioning profile
+      #|   script: xcode-project use-profiles
+      #| - name: Build the signed IPA
+      #|   script: |
+      #|     flutter build ipa --release \
+      #|       --build-number="$BUILD_NUMBER" \
+      #|       --export-options-plist=/Users/builder/export_options.plist
+      - name: Publish (placeholder)
+        script: echo "The e2e gate passed. A real build would be uploaded to App Store Connect here."
+    artifacts:
+      - build/ios/Runner.xcarchive.zip
+      - e2e/.e2e/report.json
+      - e2e/.e2e/junit.xml
+      - e2e/.e2e/run.log
+      - e2e/.e2e/results/**
+    # Needs the signed IPA above, and an app record in App Store Connect created by hand.
+    #| publishing:
+    #|   app_store_connect:
+    #|     auth: integration
+    #|     submit_to_testflight: false
+
+  release-android:
+    name: Release Android
+    instance_type: linux_x2
+    max_build_duration: 90
+    environment:
+      groups:
+        - e2e
+        # Empty until you publish for real: holds the Google Play service account key.
+        - android_release
+      flutter: 3.44.6
+      node: 24
+      # To sign with your own key, remove the "#| " from the next two lines. It is
+      # a keystore you uploaded once under Team settings > Code signing identities.
+      # Codemagic sets CM_KEYSTORE_PATH and the other CM_ variables that
+      # android/app/build.gradle.kts reads.
+      #| android_signing:
+      #|   - YOUR_KEYSTORE_REFERENCE_NAME
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/.gradle/caches
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'v*'
+          include: true
+    scripts:
+      # 1. The gate. If any e2e test fails, the build stops here: nothing below runs.
+      - *start_android_emulator
+      - *install_dependencies
+      - *build_android_apk
+      - *install_android_app
+      - *run_e2e_android
+      # 2. Only a build that passed the gate gets this far. Without a keystore the
+      #    bundle is signed with the debug key.
+      - name: Build the app bundle
+        script: flutter build appbundle --release --build-number="$BUILD_NUMBER"
+      - name: Publish (placeholder)
+        script: echo "The e2e gate passed. A real build would be uploaded to Google Play here."
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
+      - e2e/.e2e/report.json
+      - e2e/.e2e/junit.xml
+      - e2e/.e2e/run.log
+      - e2e/.e2e/results/**
+    # Needs an app created by hand in Play Console, with a first build uploaded manually.
+    #| publishing:
+    #|   google_play:
+    #|     credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+    #|     track: internal
+    #|     submit_as_draft: true

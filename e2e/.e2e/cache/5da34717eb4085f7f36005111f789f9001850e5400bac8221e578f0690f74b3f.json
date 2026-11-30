@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-11-27T10:05:42.814Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"add Cold brew\"",
+        "target": {
+          "role": "button",
+          "name": "add Cold brew",
+          "testId": "add-cold-brew",
+          "selector": "id=add-cold-brew"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"view cart · 1\" in \"hi, Ada\"",
+        "target": {
+          "role": "button",
+          "name": "view cart · 1",
+          "testId": "cart-button",
+          "selector": "id=cart-button",
+          "within": "hi, Ada"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"place order\" in \"Back\"",
+        "target": {
+          "role": "button",
+          "name": "place order",
+          "testId": "place-order",
+          "selector": "id=place-order",
+          "within": "Back"
+        }
+      }
+    ],
+    "executor": {
+      "name": "claude-code",
+      "version": "1"
+    },
+    "recordedFor": {
+      "testId": "tests/agent.e2e.ts::the%20agent%20orders%20a%20coffee",
+      "targetId": "android",
+      "instructionDigest": "320b79fabeafae5e0b7050d6e32f7f07daca9dc77508c488c313ed466183199a",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "summary": "Added one Cold brew, opened cart (1 item, $4.50), placed order. Confirmation shows \"order #1042 is on its way\".",
+    "startPath": "io.codemagic.samples.beanline",
+    "endPath": "io.codemagic.samples.beanline",
+    "endAnchors": [
+      {
+        "role": "group",
+        "name": "order #1042 is on its way",
+        "testId": "order-confirmation"
+      },
+      {
+        "role": "button",
+        "name": "back to menu",
+        "testId": "back-to-menu"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "group",
+        "name": "hi, Ada",
+        "testId": "welcome"
+      },
+      {
+        "role": "button",
+        "name": "sign out",
+        "testId": "sign-out"
+      },
+      {
+        "role": "button",
+        "name": "add Espresso",
+        "testId": "add-espresso"
+      },
+      {
+        "role": "button",
+        "name": "add Flat white",
+        "testId": "add-flat-white"
+      },
+      {
+        "role": "button",
+        "name": "add Cortado",
+        "testId": "add-cortado"
+      },
+      {
+        "role": "button",
+        "name": "add Cold brew",
+        "testId": "add-cold-brew"
+      },
+      {
+        "role": "button",
+        "name": "add Matcha latte",
+        "testId": "add-matcha"
+      },
+      {
+        "role": "button",
+        "name": "view cart",
+        "testId": "cart-button"
+      }
+    ],
+    "endWaitMs": 15081,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "5758a7dc20e8ff051675702253e51e6d79729b492bee5cdc58bf4f3e3f50b5cc",
+      "platform": "android",
+      "engineName": "mobile",
+      "engineSpiVersion": 1,
+      "appIdentity": "340642d3ef4e491865c28e7c4d22107b7b7315c1028bcb1d43ec3262ea6b7880",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

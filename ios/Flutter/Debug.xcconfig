@@ -1,0 +1,4 @@
+#include "Generated.xcconfig"
+// Xcode 27 builds the simulator framework as "x86_64 arm64", and Flutter 3.44
+// expects "arm64 x86_64". Building arm64 only avoids the mismatch (Apple Silicon).
+ARCHS[sdk=iphonesimulator*] = arm64
