@@ -68,8 +68,10 @@ definitions:
         set -o pipefail
         cd e2e
         mkdir -p .e2e
+        # Sample only: list your own test files here, or drop $FILES below to run the whole suite.
         FILES="tests/sign-in.e2e.ts tests/order.e2e.ts"
-        # The agent test runs when there is a key to run it live, or a recording to replay.
+        # Sample only: the agent test runs with AI_GATEWAY_API_KEY or a committed recording for this
+        # platform. For another model provider, check its key variable here instead.
         if [ -n "${AI_GATEWAY_API_KEY:-}" ] || grep -qs '"targetId": "ios"' .e2e/cache/*.json; then
           FILES="$FILES tests/agent.e2e.ts"
         fi
@@ -113,8 +115,10 @@ definitions:
         set -o pipefail
         cd e2e
         mkdir -p .e2e
+        # Sample only: list your own test files here, or drop $FILES below to run the whole suite.
         FILES="tests/sign-in.e2e.ts tests/order.e2e.ts"
-        # The agent test runs when there is a key to run it live, or a recording to replay.
+        # Sample only: the agent test runs with AI_GATEWAY_API_KEY or a committed recording for this
+        # platform. For another model provider, check its key variable here instead.
         if [ -n "${AI_GATEWAY_API_KEY:-}" ] || grep -qs '"targetId": "android"' .e2e/cache/*.json; then
           FILES="$FILES tests/agent.e2e.ts"
         fi
