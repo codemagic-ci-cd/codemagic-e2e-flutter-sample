@@ -6,7 +6,7 @@ A small Flutter coffee-ordering app, tested end to end with [e2e](https://e2e.co
 
 1. Fork this repo and add it as an app in Codemagic.
 2. Create two empty variable groups on the app: `e2e` and `android_release`. The workflows list them, and they stay empty until you add a key.
-3. Start `e2e-ios`, and `e2e-android` if your account has billing enabled, which gives access to Linux machines (`instance_type: linux_x2`). The iOS workflow runs on the Mac machines every account has.
+3. Start `e2e-ios` and `e2e-android`.
 
 No accounts or secrets are needed. Seven tests run: six that find controls by test ID, and one where an agent orders a coffee. The agent step replays a recording committed in `e2e/.e2e/cache/`, so it needs no model and no key.
 

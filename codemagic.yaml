@@ -80,11 +80,8 @@ definitions:
       name: Start the emulator
       # Boots in the background while the APK builds.
       script: |
-        emulator -list-avds
-        ls -l /dev/kvm || echo "no /dev/kvm"
-        emulator -accel-check || true
-        # Make an adb key first, so the emulator trusts this adb server. Without it
-        # the device shows as "unauthorized" and every adb command fails.
+        # The machine already runs an adb server that does not know this emulator.
+        # Create an adb key and restart the server, or the device shows as "unauthorized".
         adb kill-server || true
         mkdir -p "$HOME/.android"
         [ -f "$HOME/.android/adbkey" ] || adb keygen "$HOME/.android/adbkey"
@@ -98,14 +95,8 @@ definitions:
     install_android_app: &install_android_app
       name: Install the app
       script: |
-        set -euo pipefail
-        # Fail with the emulator log after 8 minutes instead of waiting for the build limit.
-        for i in $(seq 1 240); do
-          if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then break; fi
-          # One restart of the adb server if the device is still unauthorized after 2 minutes.
-          if [ "$i" = "60" ] && adb devices | grep -q unauthorized; then
-            adb kill-server; adb start-server
-          fi
+        for i in $(seq 1 150); do
+          [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
           sleep 2
         done
         if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
@@ -113,10 +104,7 @@ definitions:
           echo "emulator.log:"; tail -n 60 "$HOME/emulator.log"
           exit 1
         fi
-        # boot_completed is set before input is ready; wait for the package manager
-        # and let the UI settle, or the first test can fail with "Field focus was refused".
-        for i in $(seq 1 30); do adb shell pm path android >/dev/null 2>&1 && break; sleep 2; done
-        sleep 10
+        sleep 10 # let the UI settle before the first test
         adb install -r build/app/outputs/flutter-apk/app-release.apk
 
     run_e2e_android: &run_e2e_android
@@ -161,7 +149,7 @@ workflows:
 
   e2e-android:
     name: e2e Android
-    # The emulator needs a Linux machine (hardware virtualization), available to accounts with billing enabled.
+    # The emulator needs a Linux machine (hardware virtualization).
     instance_type: linux_x2
     max_build_duration: 60
     environment:

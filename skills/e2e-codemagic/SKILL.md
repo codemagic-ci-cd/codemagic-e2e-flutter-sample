@@ -43,9 +43,9 @@ Add steps in this order. Copy the exact scripts from the sample's `codemagic.yam
 5. `npx e2e run --target ios --reporter list,junit ... 2>&1 | tee .e2e/run.log`, with `test_report: e2e/.e2e/junit.xml`.
 
 **Android** (needs `instance_type: linux_x2`: the Mac machines cannot run the emulator):
-1. Start the emulator in the background (`nohup emulator -avd emulator-35 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect`). Run `adb keygen` first so adb trusts the emulator, otherwise it shows `unauthorized`.
+1. Start the emulator in the background (`nohup emulator -avd emulator-35 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect`). Before it, run `adb kill-server`, `adb keygen ~/.android/adbkey` (if the key is missing) and `adb start-server`: an adb server is already running on the machine and ignores a key created later, so the device shows `unauthorized` (tested: the key alone is not enough).
 2. Build an x86_64 release APK (`flutter build apk --release --target-platform android-x64`).
-3. Wait for `sys.boot_completed`, with a timeout that prints the emulator log, then let the device settle: wait for the package manager (`adb shell pm path android`) and pause a few seconds. The first test right after boot can fail with "Field focus was refused" otherwise.
+3. Wait for `sys.boot_completed` in a loop of about 5 minutes that prints `adb devices` and the emulator log and fails if the device never boots, then pause about 10 seconds to let the UI settle. The first test right after boot can fail with "Field focus was refused" otherwise.
 4. `adb install`, then `npx e2e run --target android ...`.
 
 Upload `e2e/.e2e/run.log`, `junit.xml`, `report.json` and `results/**` as artifacts so a failure can be read without opening the machine.
